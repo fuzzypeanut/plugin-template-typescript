@@ -1,0 +1,127 @@
+// {{ cookiecutter.plugin_name }}: a FuzzyPeanut plugin workload.
+//
+// Runtime contract (see AGENTS.md, "Workload runtime contract"):
+// - The deployment controller mounts a read-only credential bundle at /run/fp/workload:
+//   tls.crt, tls.key, gateway-ca.crt, readiness.pk8 and application.json.
+// - The workload serves HTTPS on port 8080 and requires a client certificate issued by
+//   gateway-ca.crt. Only the Gateway and the controller can reach it.
+// - GET /health reports liveness; POST /.well-known/fp/readiness answers the controller's
+//   readiness challenge with a short-lived proof signed by readiness.pk8.
+// - `fp-plugin-api migrate` applies migrations using the migration role, whose connection
+//   URL is in the file named by FP_DATABASE_URL_FILE. The server itself uses the runtime role.
+
+import { SQL } from "bun";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { platformAuthority } from "./auth";
+import { Fault, guarded } from "./fault";
+import * as greeting from "./greeting";
+import { migrate } from "./migrate";
+import { PREFIX } from "./plugin";
+import { challenge, readinessKey, readinessProof } from "./readiness";
+
+const BUNDLE = "/run/fp/workload";
+const MIGRATIONS = "/usr/share/fp-plugin/migrations";
+
+/** application.json, written by the operator's provisioning for this exact workload. */
+interface Config {
+  database_url: string;
+  authorization_origin: string;
+  workload_identity: string;
+}
+
+function config(text: string): Config {
+  const value: unknown = JSON.parse(text);
+  const keys = ["authorization_origin", "database_url", "workload_identity"];
+  if (typeof value !== "object" || value === null || Object.keys(value).sort().join() !== keys.join()
+      || !Object.values(value).every((field) => typeof field === "string")) {
+    throw new Error("invalid application.json");
+  }
+  const parsed = value as Config;
+  if (!parsed.workload_identity.startsWith("fp.workload.")) throw new Error("invalid workload identity");
+  return parsed;
+}
+
+/**
+ * Connect with full verification: the server certificate must chain to `ca` and match the host.
+ * A `sslrootcert` URL parameter names the CA file, as in libpq; other TLS parameters are ignored.
+ */
+function database(url: string, ca: string | undefined, max: number): SQL {
+  const parsed = new URL(url);
+  const rootcert = parsed.searchParams.get("sslrootcert");
+  parsed.searchParams.delete("sslrootcert");
+  parsed.searchParams.delete("sslmode");
+  const roots = ca ?? (rootcert ? readFileSync(rootcert, "utf8") : undefined);
+  return new SQL({
+    url: parsed.toString(), max,
+    tls: { rejectUnauthorized: true, ...(roots ? { ca: roots } : {}), serverName: parsed.hostname },
+  });
+}
+
+async function runMigrations(): Promise<void> {
+  const path = process.env.FP_DATABASE_URL_FILE;
+  if (!path) throw new Error("FP_DATABASE_URL_FILE is required");
+  const db = database(readFileSync(path, "utf8").trim(), undefined, 1);
+  try {
+    for (const name of await migrate(db, MIGRATIONS)) console.log(`applied ${name}`);
+  } finally {
+    await db.close();
+  }
+}
+
+async function serve(): Promise<void> {
+  const settings = config(readFileSync(join(BUNDLE, "application.json"), "utf8"));
+  const ca = readFileSync(join(BUNDLE, "gateway-ca.crt"), "utf8");
+  const db = database(settings.database_url, ca, 4);
+  const authority = platformAuthority(settings.authorization_origin, ca);
+  const key = readinessKey(readFileSync(join(BUNDLE, "readiness.pk8")));
+  const principal = settings.workload_identity;
+
+  const health = async () => {
+    await db`SELECT 1 FROM greeting LIMIT 0`;
+    return new Response(null, { status: 204 });
+  };
+
+  const server = Bun.serve({
+    port: 8080,
+    maxRequestBodySize: 16 * 1024,
+    tls: {
+      cert: readFileSync(join(BUNDLE, "tls.crt"), "utf8"),
+      key: readFileSync(join(BUNDLE, "tls.key"), "utf8"),
+      ca,
+      requestCert: true,
+      rejectUnauthorized: true,
+    },
+    routes: {
+      [`${PREFIX}/greeting`]: {
+        GET: (request) => guarded(() => greeting.read(db, authority, request)),
+        PUT: (request) => guarded(() => greeting.write(db, authority, request)),
+      },
+      "/health": { GET: () => guarded(health) },
+      "/.well-known/fp/readiness": {
+        POST: (request) => guarded(async () => {
+          const jti = challenge(await request.text());
+          await health();
+          return Response.json({ proof: readinessProof(key, principal, jti, Math.floor(Date.now() / 1000)) });
+        }),
+      },
+    },
+    fetch: () => new Fault("NOT_FOUND").response(),
+    error: () => new Fault("UNAVAILABLE").response(),
+  });
+
+  const stop = async () => {
+    await server.stop();
+    await db.close();
+    process.exit(0);
+  };
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+}
+
+if (import.meta.main) {
+  (process.argv[2] === "migrate" ? runMigrations() : serve()).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : "startup failed");
+    process.exit(1);
+  });
+}
