@@ -13,17 +13,33 @@ Shell, Identity, Authorization, Registry and deployment controller live in
 [github.com/fuzzypeanut/fuzzypeanut](https://github.com/fuzzypeanut/fuzzypeanut). This repository contains
 only this plugin and never edits platform code.
 
-The plugin has four parts:
+The plugin has these parts:
 
 | Part | Where | What it is |
 | --- | --- | --- |
 | Backend workload | `backend/` | TypeScript HTTPS service on Bun, compiled to one executable on a distroless glibc image. Owns its own PostgreSQL database. |
+{% if cookiecutter.kind != "provider" -%}
 | Frontend module | `web/` | One Svelte 5 + TypeScript ES module, `main.js`, that the Shell mounts into the workspace |
+{% endif -%}
 | Manifest | `plugin.json` | Declares identity, permissions, routes, services, frontend and upgrade policy. Digests and signature are filled at release. |
 | API contract | `api.openapi.json` | OpenAPI 3.1 for every route the plugin serves. Its digest is bound into the manifest. |
 
 It starts as a working example: each member keeps one greeting per organization. Replace the example with
 your feature, but keep its shape (authorize, scope, validate, test).
+{%- if cookiecutter.kind == "provider" %}
+
+This repository was generated with the **provider** option: it is a `shared-capability-service` that
+provides the versioned capability `{{ cookiecutter.plugin_id }}.greetings` (declared under
+`capabilities.provided` in `plugin.json`, served on route `api` and described by `api.openapi.json`) to
+other plugins, and it has no frontend module, so `web/` does not exist. Rename the capability with your
+feature, and treat its contract as public: change it only compatibly, or publish a new major version.
+{%- endif %}
+
+**Platform compatibility.** `compat/suite.json` pins the platform this plugin is qualified against; keep
+every platform pin (section 2, `contracts/README.md`) on the same commit. `bash tests/compat.sh` checks the
+pinned platform and runs on every pull request; a weekly CI run checks the latest platform. Every
+compatibility bug becomes a regression test under `tests/compat/`, here and in each other repository
+involved (`compat/README.md`).
 
 ## 2. Sources of truth
 
@@ -218,6 +234,7 @@ The Registry refuses a package that breaks any of these. `tests/run.sh` checks t
 | `plugin.json`, `api.openapi.json` | Manifest source and API contract |
 | `contracts/` | Vendored platform contracts. Do not edit. |
 | `tests/run.sh` | The full test suite |
+| `compat/`, `tests/compat.sh`, `tests/compat/` | Platform compatibility: suite manifest, SDK type conformance, harness, regression tests |
 | `tests/service.py` | Service test cases against the running image |
 | `tests/fixtures/` | Test-only fixtures: certificates, Authorization stand-in, DB provisioning copy |
 | `tools/package.py` | Package, sign, verify and generate keys |
@@ -228,6 +245,7 @@ Exact commands (run from the repository root):
 
 ```bash
 bash tests/run.sh                 # everything: unit, images, service, package, schema (about 5-10 minutes cold)
+bash tests/compat.sh              # compatibility with the platform pinned in compat/suite.json (latest: add "latest")
 docker build --target test .      # backend type-check and unit tests (bun test)
 docker build -f web.Dockerfile .  # frontend type-check and build only
 bash tools/licenses.sh            # regenerate THIRD_PARTY_LICENSES.md and enforce the license policy
