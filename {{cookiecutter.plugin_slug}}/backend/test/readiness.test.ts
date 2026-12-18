@@ -15,6 +15,27 @@ test("readiness proof is signed and bound to the challenge", () => {
   expect(claims).toMatchObject({ jti, iss: "fp.workload.abc", sub: "fp.workload.abc", aud: "fp.identity", exp: 1005 });
 });
 
+// The controller writes PKCS#8 v2 with the public key (ring's generate_pkcs8); BoringSSL alone refuses it.
+function v2(seedFrom = generateKeyPairSync("ed25519"), publicFrom = seedFrom): Buffer {
+  const v1 = seedFrom.privateKey.export({ format: "der", type: "pkcs8" });
+  const pub = publicFrom.publicKey.export({ format: "der", type: "spki" }).subarray(-32);
+  return Buffer.concat([Buffer.from("3053020101300506032b657004220420", "hex"), v1.subarray(-32),
+    Buffer.from("a123032100", "hex"), pub]);
+}
+
+test("reads the controller's PKCS#8 v2 key", () => {
+  const pair = generateKeyPairSync("ed25519");
+  const key = readinessKey(v2(pair));
+  expect(createPublicKey(key).export({ format: "der", type: "spki" }))
+    .toEqual(pair.publicKey.export({ format: "der", type: "spki" }));
+});
+
+test("refuses a v2 key whose public key is not its own, and a non-Ed25519 key", () => {
+  expect(() => readinessKey(v2(generateKeyPairSync("ed25519"), generateKeyPairSync("ed25519")))).toThrow();
+  const ec = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "der", type: "pkcs8" });
+  expect(() => readinessKey(ec)).toThrow();
+});
+
 test("accepts only a UUID challenge", () => {
   expect(challenge('{"challenge":"6F1C2B9E-0D4A-4C1E-9A57-3B8E2D7F4A10"}')).toBe("6f1c2b9e-0d4a-4c1e-9a57-3b8e2d7f4a10");
   expect(() => challenge('{"challenge":"nope"}')).toThrow(Fault);
