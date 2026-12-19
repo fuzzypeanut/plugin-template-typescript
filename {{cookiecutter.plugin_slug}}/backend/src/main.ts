@@ -23,22 +23,25 @@ import { challenge, readinessKey, readinessProof } from "./readiness";
 const BUNDLE = "/run/fp/workload";
 const MIGRATIONS = "/usr/share/fp-plugin/migrations";
 
-/** application.json, written by the operator's provisioning for this exact workload. */
-interface Config {
-  database_url: string;
-  authorization_origin: string;
-  workload_identity: string;
+/**
+ * application.json, written by the deployment controller when it enrolls this exact workload.
+ * Its members are camelCase (`databaseUrl`, `authorizationOrigin`, `workloadIdentity`).
+ */
+export interface Config {
+  databaseUrl: string;
+  authorizationOrigin: string;
+  workloadIdentity: string;
 }
 
-function config(text: string): Config {
+export function config(text: string): Config {
   const value: unknown = JSON.parse(text);
-  const keys = ["authorization_origin", "database_url", "workload_identity"];
+  const keys = ["authorizationOrigin", "databaseUrl", "workloadIdentity"];
   if (typeof value !== "object" || value === null || Object.keys(value).sort().join() !== keys.join()
       || !Object.values(value).every((field) => typeof field === "string")) {
     throw new Error("invalid application.json");
   }
   const parsed = value as Config;
-  if (!parsed.workload_identity.startsWith("fp.workload.")) throw new Error("invalid workload identity");
+  if (!parsed.workloadIdentity.startsWith("fp.workload.")) throw new Error("invalid workload identity");
   return parsed;
 }
 
@@ -72,10 +75,10 @@ async function runMigrations(): Promise<void> {
 async function serve(): Promise<void> {
   const settings = config(readFileSync(join(BUNDLE, "application.json"), "utf8"));
   const ca = readFileSync(join(BUNDLE, "gateway-ca.crt"), "utf8");
-  const db = database(settings.database_url, ca, 4);
-  const authority = platformAuthority(settings.authorization_origin, ca);
+  const db = database(settings.databaseUrl, ca, 4);
+  const authority = platformAuthority(settings.authorizationOrigin, ca);
   const key = readinessKey(readFileSync(join(BUNDLE, "readiness.pk8")));
-  const principal = settings.workload_identity;
+  const principal = settings.workloadIdentity;
 
   const health = async () => {
     await db`SELECT 1 FROM greeting LIMIT 0`;
