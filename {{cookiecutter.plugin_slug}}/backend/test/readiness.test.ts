@@ -19,11 +19,17 @@ test("readiness proof is signed and bound to the challenge", () => {
 function v2(seedFrom = generateKeyPairSync("ed25519"), publicFrom = seedFrom): Buffer {
   const v1 = seedFrom.privateKey.export({ format: "der", type: "pkcs8" });
   const pub = publicFrom.publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-  return Buffer.concat([Buffer.from("3053020101300506032b657004220420", "hex"), v1.subarray(-32),
-    Buffer.from("a123032100", "hex"), pub]);
+  return Buffer.concat([Buffer.from("3051020101300506032b657004220420", "hex"), v1.subarray(-32),
+    Buffer.from("812100", "hex"), pub]);
 }
 
 test("reads the controller's PKCS#8 v2 key", () => {
+  // Written by ring 0.17.14's Ed25519KeyPair::generate_pkcs8 (test-only key).
+  const ring = Buffer.from("3051020101300506032b6570042204207ce85f8fa409a363135dc7da4c82c796a9820f21d9e3626d39068d2"
+    + "6c722768e812100199430ad30366286b07a75d3ab608fc973f540d0b6de4fa2fdfdff9f7ae90eac", "hex");
+  expect(createPublicKey(readinessKey(ring)).export({ format: "der", type: "spki" }).subarray(-32))
+    .toEqual(ring.subarray(-32));
+
   const pair = generateKeyPairSync("ed25519");
   const key = readinessKey(v2(pair));
   expect(createPublicKey(key).export({ format: "der", type: "spki" }))

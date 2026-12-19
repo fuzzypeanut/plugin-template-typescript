@@ -7,17 +7,17 @@ import { Fault } from "./fault";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Ed25519 PKCS#8 DER: v1 is the prefix and the 32-byte seed; v2 (RFC 5958, as the controller's ring
-// library writes it) adds the 32-byte public key after V2_PUBLIC.
+// library writes it) adds the 32-byte public key as [1] IMPLICIT BIT STRING after V2_PUBLIC.
 const V1_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
-const V2_PREFIX = Buffer.from("3053020101300506032b657004220420", "hex");
-const V2_PUBLIC = Buffer.from("a123032100", "hex");
+const V2_PREFIX = Buffer.from("3051020101300506032b657004220420", "hex");
+const V2_PUBLIC = Buffer.from("812100", "hex");
 
 export function readinessKey(pkcs8: Uint8Array): KeyObject {
   let der = Buffer.from(pkcs8);
   let embedded: Buffer | undefined;
   // Bun's BoringSSL reads only v1, so a v2 key is rewritten as v1 and its public key checked below.
-  if (der.length === 85 && der.subarray(0, 16).equals(V2_PREFIX) && der.subarray(48, 53).equals(V2_PUBLIC)) {
-    embedded = der.subarray(53);
+  if (der.length === 83 && der.subarray(0, 16).equals(V2_PREFIX) && der.subarray(48, 51).equals(V2_PUBLIC)) {
+    embedded = der.subarray(51);
     der = Buffer.concat([V1_PREFIX, der.subarray(16, 48)]);
   }
   const key = createPrivateKey({ key: der, format: "der", type: "pkcs8" });
