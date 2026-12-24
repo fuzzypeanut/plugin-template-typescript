@@ -65,6 +65,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$work/platform/compo
 cp -r backend "$work/backend"
 rm -rf "$work/backend/node_modules"
 cp compat/sdk/authorization.ts "$work/backend/src/sdk-authorization.ts"
+cp backend/examples/settings.ts "$work/backend/src/sdk-settings.ts"
 if [[ -f web/src/context.ts ]]; then
     cp web/src/context.ts "$work/backend/src/mount-context.ts"
     cp compat/sdk/mount.ts "$work/backend/src/sdk-mount.ts"
@@ -73,7 +74,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$work/backend:/src" 
     -v "$work/platform/components/sdk-typescript:/sdk:ro" -w /src "$bun" sh -ec '
     bun install --frozen-lockfile --ignore-scripts >/dev/null
     mkdir -p node_modules/@fuzzypeanut/sdk && cp -r /sdk/package.json /sdk/dist node_modules/@fuzzypeanut/sdk/
-    bun run check && bun test && bun build src/main.ts --compile --outfile /tmp/fp-plugin-api >/dev/null'
+    bun run check && bun src/sdk-settings.ts && bun test && bun build src/main.ts --compile --outfile /tmp/fp-plugin-api >/dev/null'
 echo "PASS the backend type-checks against the SDK's contract types, builds and passes its unit tests at $commit"
 
 step "Regression tests (tests/compat)"
