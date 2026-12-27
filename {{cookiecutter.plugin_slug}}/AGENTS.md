@@ -51,6 +51,7 @@ When documents disagree, this order wins:
    - [Shell mount API](https://github.com/fuzzypeanut/fuzzypeanut/blob/f28923a0083cf528bb9fb7f0ce9af53227fb0b34/contracts/shell/v1.openapi.yaml), mirrored in `web/src/context.ts`
    - [Identity: workload readiness proofs](https://github.com/fuzzypeanut/fuzzypeanut/blob/f28923a0083cf528bb9fb7f0ce9af53227fb0b34/contracts/identity/v1.md)
    - [Plugin configuration](https://github.com/fuzzypeanut/fuzzypeanut/blob/f28923a0083cf528bb9fb7f0ce9af53227fb0b34/contracts/plugin-configuration/v1.openapi.yaml), [application navigation](https://github.com/fuzzypeanut/fuzzypeanut/blob/f28923a0083cf528bb9fb7f0ce9af53227fb0b34/contracts/application-navigation-v1.md), [AI tools](https://github.com/fuzzypeanut/fuzzypeanut/blob/f28923a0083cf528bb9fb7f0ce9af53227fb0b34/contracts/ai/v1.md): only when you adopt them
+   - [Settings v1](https://github.com/fuzzypeanut/fuzzypeanut/blob/f28923a0083cf528bb9fb7f0ce9af53227fb0b34/contracts/settings/README.md): server, organization and personal settings, when you add any
    - [Public CSS 0.3](https://github.com/fuzzypeanut/fuzzypeanut/blob/f28923a0083cf528bb9fb7f0ce9af53227fb0b34/components/design-system/README.md#public-css-03)
 2. This file.
 3. The code and tests in this repository.
@@ -193,6 +194,9 @@ The Registry refuses a package that breaks any of these. `tests/run.sh` checks t
   wildcards, `||` or carets. A published version can never be replaced: bump the version.
 - `upgrade.from` is the range of installed versions this version can upgrade from. Use
   `strategy: "maintenance"` only with an explicit backup and tested restore procedure.
+- `settings` declares every setting: an ID beneath `id` + `.`, title, description, type, levels (`server`,
+  `organization`, `personal`) and, with more than one level, the combining rule (`backend/examples/settings.ts`).
+  Keep `[]` while the plugin has none. A declaration holds no values and grants no access.
 - Requesting a new permission or changing an artifact digest requires operator re-approval. That is
   expected, not a bug to work around.
 - `license` is an SPDX expression and must match `LICENSE`.
@@ -229,6 +233,7 @@ The Registry refuses a package that breaks any of these. `tests/run.sh` checks t
 | `backend/src/readiness.ts`, `migrate.ts` | Readiness proof; migration runner |
 | `backend/test/` | Backend unit tests |
 | `backend/migrations/` | SQL migrations |
+| `backend/examples/settings.ts` | Three-level settings example, run by `tests/compat.sh`; never shipped |
 | `web/src/` | Frontend module (`main.ts`), mount contract types (`context.ts`), components |
 | `plugin.json`, `api.openapi.json` | Manifest source and API contract |
 | `contracts/` | Vendored platform contracts. Do not edit. |
