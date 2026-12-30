@@ -2,8 +2,8 @@
 # Checked by tools/licenses.py. Update it when the Bun or base image changes; bash tools/licenses.sh says what moved.
 #
 # The compiled backend embeds the Bun runtime. Bun is MIT, but it statically links JavaScriptCore/WebKit
-# (LGPL-2.0-or-later) and TinyCC (LGPL-2.1-or-later). LGPL obligations: ship the notices (they are in
-# THIRD_PARTY_LICENSES.md and https://bun.com/docs/project/licensing) and keep the corresponding source
+# (LGPL-2.0-or-later) and TinyCC (LGPL-2.1-or-later). LGPL obligations: ship the notices and texts (they are in
+# THIRD-PARTY-NOTICES.txt, collected with tools/bun-notices.sh) and keep the corresponding source
 # available; Bun publishes its WebKit fork and build at https://github.com/oven-sh/bun.
 runtime | bun | 1.4.5 | MIT AND LGPL-2.0-or-later AND LGPL-2.1-or-later | Weak copyleft in the Bun runtime; see the note above.
 # Debian packages of the runtime base image (gcr.io/distroless/cc-debian13, pinned by digest in Dockerfile).

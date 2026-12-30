@@ -18,7 +18,7 @@ RUN bun test
 FROM gcr.io/distroless/cc-debian13@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 COPY --from=build /fp-plugin-api /usr/local/bin/fp-plugin-api
 COPY backend/migrations /usr/share/fp-plugin/migrations
-COPY LICENSE THIRD_PARTY_LICENSES.md /usr/share/licenses/plugin/
+COPY LICENSE THIRD_PARTY_LICENSES.md THIRD-PARTY-NOTICES.txt /usr/share/licenses/plugin/
 {%- if cookiecutter.example != "none" %}
 COPY backend/src/sdk/LICENSE backend/src/sdk/NOTICE /usr/share/licenses/fuzzypeanut-sdk/
 {%- endif %}

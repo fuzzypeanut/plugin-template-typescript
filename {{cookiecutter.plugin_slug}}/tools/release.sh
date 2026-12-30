@@ -85,7 +85,7 @@ image() {
     SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)
     say "Building linux/$arch from $revision"
     # The notice bundle is what the image carries under /usr/share/licenses (Dockerfile), attached as a referrer.
-    local notices=(LICENSE THIRD_PARTY_LICENSES.md)
+    local notices=(LICENSE THIRD_PARTY_LICENSES.md THIRD-PARTY-NOTICES.txt)
     [[ ! -d backend/src/sdk ]] || notices+=(backend/src/sdk/LICENSE backend/src/sdk/NOTICE)
     tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" -cf "$out/$arch.notices.tar" \
         "${notices[@]}"
@@ -241,7 +241,7 @@ stage() {
         --index-key "$keys/index.key" --days "${FP_SOURCE_DAYS:-30}" --name "$(basename "$repository")" \
         "${previous[@]}" "${hosts[@]}"
     operator_values >"$out/operator.json"
-    cp LICENSE THIRD_PARTY_LICENSES.md "$out/package/"
+    cp LICENSE THIRD_PARTY_LICENSES.md THIRD-PARTY-NOTICES.txt "$out/package/"
     no_key_material "$out" "$artifacts"
     say "Staged $(field "$out/operator.json" pluginId) $version: $push@$digest"
 }
