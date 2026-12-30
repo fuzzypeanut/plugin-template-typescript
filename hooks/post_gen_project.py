@@ -26,7 +26,8 @@ EXAMPLES = {
                      "backend/test/outbox.test.ts", "web/src/Outbox.svelte"],
 }
 SHARED = ["backend/src/services.ts", "backend/src/sdk/services.ts", "backend/src/sdk/README.md",
-          "backend/test/services.test.ts", "contracts/fp.mail.receiver-1.0.0.openapi.json", "tests/services.py"]
+          "backend/src/sdk/LICENSE", "backend/src/sdk/NOTICE", "backend/test/services.test.ts",
+          "contracts/fp.mail.receiver-1.0.0.openapi.json", "tests/services.py"]
 chosen = "{{ cookiecutter.example }}"
 unused = [path for example, paths in EXAMPLES.items() if example != chosen for path in paths]
 if chosen == "none":

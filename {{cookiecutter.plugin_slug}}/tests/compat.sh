@@ -71,7 +71,8 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$work/platform/compo
 cp -r backend "$work/backend"
 rm -rf "$work/backend/node_modules"
 if [[ -f backend/src/sdk/services.ts ]]; then
-    cp "$work/platform/components/sdk-typescript/src/services.ts" "$work/backend/src/sdk/services.ts"
+    cp "$work/platform/components/sdk-typescript/src/services.ts" "$work/backend/src/sdk/services.ts" || {
+        echo "FAIL platform $commit has no SDK file for calls between applications, which this plugin needs"; exit 1; }
 fi
 cp compat/sdk/authorization.ts "$work/backend/src/sdk-authorization.ts"
 cp backend/examples/settings.ts "$work/backend/src/sdk-settings.ts"

@@ -1,7 +1,9 @@
 # FuzzyPeanut SDK (vendored)
 
 The platform publishes no npm packages yet, so this is an unchanged copy from github.com/fuzzypeanut/fuzzypeanut at
-commit `68758e486f695d66d2d630becf90a2c27c04a82d`. Copyright 2026 The FuzzyPeanut Authors, licensed Apache-2.0.
+commit `68758e486f695d66d2d630becf90a2c27c04a82d`. It is licensed Apache-2.0, whatever the license of this
+plugin is: keep `LICENSE` and `NOTICE`, copied from the same directory of the SDK. The image and the notice bundle of
+a release carry them.
 
 | File | Upstream path | SHA-256 |
 | --- | --- | --- |

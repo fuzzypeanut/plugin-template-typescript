@@ -84,6 +84,7 @@ for name, example in (("mail-records", "provides-service"), ("mail-records-provi
     sdk = root / "backend/src/sdk"
     assert sdk.exists() == (root / "backend/test/services.test.ts").exists() == (example != "none"), name
     if sdk.exists():
+        assert (sdk / "LICENSE").exists() and (sdk / "NOTICE").exists(), "the vendored SDK needs its license and notice"
         digest = hashlib.sha256((sdk / "services.ts").read_bytes()).hexdigest()
         assert digest in (sdk / "README.md").read_text(), "the vendored SDK differs from its record"
     for other in provided:

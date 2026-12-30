@@ -85,8 +85,10 @@ image() {
     SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)
     say "Building linux/$arch from $revision"
     # The notice bundle is what the image carries under /usr/share/licenses (Dockerfile), attached as a referrer.
+    local notices=(LICENSE THIRD_PARTY_LICENSES.md)
+    [[ ! -d backend/src/sdk ]] || notices+=(backend/src/sdk/LICENSE backend/src/sdk/NOTICE)
     tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" -cf "$out/$arch.notices.tar" \
-        LICENSE THIRD_PARTY_LICENSES.md
+        "${notices[@]}"
     builder=fp-release-$$
     docker buildx create --name "$builder" --driver docker-container >/dev/null
     # shellcheck disable=SC2064
