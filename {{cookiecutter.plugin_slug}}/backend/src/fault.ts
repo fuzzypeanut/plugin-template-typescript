@@ -5,8 +5,11 @@ const STATUS = {
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  PAYLOAD_TOO_LARGE: 413,
   UNAVAILABLE: 503,
 } as const;
+
+export const MAX_BODY = 16 * 1024;
 
 export type Code = keyof typeof STATUS;
 
@@ -27,4 +30,16 @@ export async function guarded(handler: () => Promise<Response>): Promise<Respons
   } catch (error) {
     return (error instanceof Fault ? error : new Fault("UNAVAILABLE")).response();
   }
+}
+
+/** Read at most `limit` bytes of request body. */
+export async function body(request: Request, limit = MAX_BODY): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length;
+    if (size > limit) throw new Fault("PAYLOAD_TOO_LARGE");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }

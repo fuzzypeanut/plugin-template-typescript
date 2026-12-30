@@ -11,14 +11,26 @@
 //   URL is in the file named by FP_DATABASE_URL_FILE. The server itself uses the runtime role.
 
 import { SQL } from "bun";
+{%- if cookiecutter.example != "none" %}
+import { sign } from "node:crypto";
+{%- endif %}
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { platformAuthority } from "./auth";
-import { Fault, guarded } from "./fault";
+import { Fault, {% if cookiecutter.example != "provides-service" %}MAX_BODY, {% endif %}body, guarded } from "./fault";
 import * as greeting from "./greeting";
+{%- if cookiecutter.example == "provides-service" %}
+import * as mailReceiver from "./mail_receiver";
+{%- endif %}
 import { migrate } from "./migrate";
+{%- if cookiecutter.example == "uses-service" %}
+import * as outbox from "./outbox";
+{%- endif %}
 import { PREFIX } from "./plugin";
 import { challenge, readinessKey, readinessProof } from "./readiness";
+{%- if cookiecutter.example != "none" %}
+import { platformServices } from "./services";
+{%- endif %}
 
 const BUNDLE = "/run/fp/workload";
 const MIGRATIONS = "/usr/share/fp-plugin/migrations";
@@ -31,15 +43,30 @@ export interface Config {
   databaseUrl: string;
   authorizationOrigin: string;
   workloadIdentity: string;
+{%- if cookiecutter.example != "none" %}
+  /** Where this workload calls other applications. Absent when the platform does not offer it. */
+  services?: { origin: string };
+{%- endif %}
 }
 
 export function config(text: string): Config {
   const value: unknown = JSON.parse(text);
   const keys = ["authorizationOrigin", "databaseUrl", "workloadIdentity"];
+{%- if cookiecutter.example == "none" %}
   if (typeof value !== "object" || value === null || Object.keys(value).sort().join() !== keys.join()
       || !Object.values(value).every((field) => typeof field === "string")) {
     throw new Error("invalid application.json");
   }
+{%- else %}
+  // The controller adds `services` for a plugin that provides or uses an interface. Without it, the plugin runs and
+  // calls between applications are unavailable.
+  const { services = { origin: "" }, ...fields } = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  if (Object.keys(fields).sort().join() !== keys.join() || !Object.values(fields).every((field) => typeof field === "string")
+      || typeof services !== "object" || services === null || Object.keys(services).join() !== "origin"
+      || !("origin" in services) || typeof services.origin !== "string") {
+    throw new Error("invalid application.json");
+  }
+{%- endif %}
   const parsed = value as Config;
   if (!parsed.workloadIdentity.startsWith("fp.workload.")) throw new Error("invalid workload identity");
   return parsed;
@@ -71,6 +98,15 @@ async function runMigrations(): Promise<void> {
     await db.close();
   }
 }
+{%- if cookiecutter.example != "none" %}
+
+/** A parameter of the matched path. */
+function parameter(request: Request, name: string): string {
+  const value = (request as Request & { params?: Record<string, string> }).params?.[name];
+  if (value === undefined) throw new Fault("NOT_FOUND");
+  return value;
+}
+{%- endif %}
 
 async function serve(): Promise<void> {
   const settings = config(readFileSync(join(BUNDLE, "application.json"), "utf8"));
@@ -79,6 +115,9 @@ async function serve(): Promise<void> {
   const authority = platformAuthority(settings.authorizationOrigin, ca);
   const key = readinessKey(readFileSync(join(BUNDLE, "readiness.pk8")));
   const principal = settings.workloadIdentity;
+{%- if cookiecutter.example != "none" %}
+  const services = platformServices(settings, ca, (message) => sign(null, message, key));
+{%- endif %}
 
   const health = async () => {
     await db`SELECT 1 FROM greeting LIMIT 0`;
@@ -87,7 +126,7 @@ async function serve(): Promise<void> {
 
   const server = Bun.serve({
     port: 8080,
-    maxRequestBodySize: 16 * 1024,
+    maxRequestBodySize: {% if cookiecutter.example == "provides-service" %}mailReceiver.MAX_DELIVERY, // Every other handler reads less (`body`).{% else %}MAX_BODY,{% endif %}
     tls: {
       cert: readFileSync(join(BUNDLE, "tls.crt"), "utf8"),
       key: readFileSync(join(BUNDLE, "tls.key"), "utf8"),
@@ -100,10 +139,34 @@ async function serve(): Promise<void> {
         GET: (request) => guarded(() => greeting.read(db, authority, request)),
         PUT: (request) => guarded(() => greeting.write(db, authority, request)),
       },
+{%- if cookiecutter.example == "provides-service" %}
+      [`${PREFIX}/mail-records`]: { GET: (request) => guarded(() => mailReceiver.records(db, authority, request)) },
+      [`${PREFIX}/mail-destinations/:destination`]: {
+        PUT: (request) => guarded(() => mailReceiver.setOpen(db, authority, request, parameter(request, "destination"))),
+      },
+      // The offered route: the paths of contracts/fp.mail.receiver-1.0.0.openapi.json below its prefix.
+      [`${PREFIX}/mail-receiver/destinations`]: {
+        GET: (request) => guarded(() => mailReceiver.destinations(db, authority, request)),
+      },
+      [`${PREFIX}/mail-receiver/destinations/:destination`]: {
+        GET: (request) => guarded(() => mailReceiver.destination(db, authority, request, parameter(request, "destination"))),
+      },
+      [`${PREFIX}/mail-receiver/destination`]: { GET: (request) => guarded(() => mailReceiver.check(db, services, request)) },
+      [`${PREFIX}/mail-receiver/deliveries`]: { POST: (request) => guarded(() => mailReceiver.deliver(db, services, request)) },
+{%- elif cookiecutter.example == "uses-service" %}
+      [`${PREFIX}/outbox`]: { GET: (request) => guarded(() => outbox.overview(db, authority, services, request)) },
+      [`${PREFIX}/outbox/:message`]: {
+        PUT: (request) => guarded(() => outbox.submit(db, authority, request, parameter(request, "message"))),
+      },
+      [`${PREFIX}/outbox/:message/state`]: {
+        PUT: (request) => guarded(() => outbox.decide(db, authority, request, parameter(request, "message"))),
+      },
+      [`${PREFIX}/connection`]: { PUT: (request) => guarded(() => outbox.connect(db, authority, services, request)) },
+{%- endif %}
       "/health": { GET: () => guarded(health) },
       "/.well-known/fp/readiness": {
         POST: (request) => guarded(async () => {
-          const jti = challenge(await request.text());
+          const jti = challenge(new TextDecoder().decode(await body(request)));
           await health();
           return Response.json({ proof: readinessProof(key, principal, jti, Math.floor(Date.now() / 1000)) });
         }),
@@ -112,6 +175,10 @@ async function serve(): Promise<void> {
     fetch: () => new Fault("NOT_FOUND").response(),
     error: () => new Fault("UNAVAILABLE").response(),
   });
+{%- if cookiecutter.example == "uses-service" %}
+
+  for (let worker = 0; worker < outbox.WORKERS; worker += 1) void outbox.work(db, services);
+{%- endif %}
 
   const stop = async () => {
     await server.stop();

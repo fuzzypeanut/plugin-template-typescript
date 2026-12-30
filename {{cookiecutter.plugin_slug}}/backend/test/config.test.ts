@@ -23,6 +23,16 @@ test("rejects snake_case, missing, extra or non-string members", () => {
   expect(() => config("[]")).toThrow("invalid application.json");
 });
 
+{%- if cookiecutter.example != "none" %}
+test("accepts the services entry and nothing else in it", () => {
+  const services = { origin: "https://gateway:8445" };
+  expect(config(JSON.stringify({ ...written, services })).services).toEqual(services);
+  for (const wrong of [{}, { origin: 1 }, { ...services, extra: "x" }, services.origin, null, []]) {
+    expect(() => config(JSON.stringify({ ...written, services: wrong }))).toThrow("invalid application.json");
+  }
+});
+
+{% endif -%}
 test("rejects an identity that is not a workload identity", () => {
   expect(() => config(JSON.stringify({ ...written, workloadIdentity: "fp.user.0123" }))).toThrow("invalid workload identity");
 });

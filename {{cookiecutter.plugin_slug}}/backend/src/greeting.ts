@@ -4,7 +4,7 @@
 
 import type { SQL } from "bun";
 import { type Authority, member } from "./auth";
-import { Fault } from "./fault";
+import { Fault, body } from "./fault";
 
 export const DEFAULT = "Hello, world!";
 export const MAX_CHARS = 200;
@@ -57,7 +57,7 @@ export async function read(db: SQL, authority: Authority, request: Request): Pro
 export async function write(db: SQL, authority: Authority, request: Request): Promise<Response> {
   // Authorize before reading the body, so unauthenticated callers learn nothing from validation errors.
   const who = await member(authority, request.headers);
-  const message = update(request, await request.text());
+  const message = update(request, new TextDecoder().decode(await body(request)));
   const [row] = await db<Row[]>`
     INSERT INTO greeting (organization, subject, message) VALUES (${who.organization}, ${who.subject}, ${message})
     ON CONFLICT (organization, subject) DO UPDATE
