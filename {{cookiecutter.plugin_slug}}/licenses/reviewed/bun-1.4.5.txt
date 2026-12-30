@@ -1,6 +1,7 @@
 Bun 1.4.5
 
-This image contains the Bun runtime. Bun's own statement comes first, then the texts of the projects that it names.
+This image contains the Bun runtime. Bun's own statement comes first, then the texts of the projects that it names. Those marked 'latest' are as published on 2026-12-30, because Bun
+names no version of them.
 
 ------------------------------------------------------------------------------
 LICENSE.md of Bun 1.4.5

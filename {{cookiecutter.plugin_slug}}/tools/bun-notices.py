@@ -8,6 +8,7 @@ commit for a linked library, at the locked version for a crate, and as published
 versions Bun does not record. Fails when a project has no license text.
 """
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 import io
 import json
 from pathlib import Path
@@ -50,7 +51,8 @@ def npm(name: str, directory: Path) -> tuple[str, Path]:
 
 
 def latest_crate(name: str) -> str:
-    return json.loads(notices.download(f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}").splitlines()[-1])["vers"]
+    versions = map(json.loads, notices.download(f"https://index.crates.io/{name[:2]}/{name[2:4]}/{name}").splitlines())
+    return [item["vers"] for item in versions if not item["yanked"] and "-" not in item["vers"]][-1]
 
 
 def main(version: str, output: Path):
@@ -116,7 +118,8 @@ def main(version: str, output: Path):
     with ThreadPoolExecutor(8) as pool:
         packages = list(pool.map(collect, jobs))
     text = notices.bundle(f"Bun {version}\n\nThis image contains the Bun runtime. Bun's own statement comes first, then the texts of the "
-                          f"projects that it names.\n\n{notices.RULE}\nLICENSE.md of Bun {version}\n{notices.RULE}\n\n{listing.strip()}",
+                          f"projects that it names. Those marked 'latest' are as published on {date.today()}, because Bun\n"
+                          f"names no version of them.\n\n{notices.RULE}\nLICENSE.md of Bun {version}\n{notices.RULE}\n\n{listing.strip()}",
                           packages, Path("licenses/reviewed"), problems)
     if problems:
         sys.exit("\n".join(problems))
