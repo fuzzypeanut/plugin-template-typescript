@@ -19,7 +19,8 @@ import type { SQL } from "bun";
 import { type Authority, UUID, member } from "./auth";
 import { Fault, body } from "./fault";
 import { RECEIVER_ROUTE } from "./plugin";
-import { type GrantCall, type Services, byGrant, stillAllowed, strictObject } from "./services";
+import type { Services } from "./sdk/services";
+import { type GrantCall, byGrant, stillAllowed, strictObject } from "./services";
 
 const OFFER = { interface: "fp.mail.receiver", major: 1, direction: "call" } as const;
 // Destination IDs are stable and never used again for something else. The labels are for people.

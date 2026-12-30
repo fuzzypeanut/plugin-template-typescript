@@ -25,14 +25,16 @@ EXAMPLES = {
     "uses-service": ["backend/src/outbox.ts", "backend/migrations/0002_outbox.sql",
                      "backend/test/outbox.test.ts", "web/src/Outbox.svelte"],
 }
-SHARED = ["backend/src/services.ts", "contracts/fp.mail.receiver-1.0.0.openapi.json",
-          "tests/services.py"]
+SHARED = ["backend/src/services.ts", "backend/src/sdk/services.ts", "backend/src/sdk/README.md",
+          "backend/test/services.test.ts", "contracts/fp.mail.receiver-1.0.0.openapi.json", "tests/services.py"]
 chosen = "{{ cookiecutter.example }}"
 unused = [path for example, paths in EXAMPLES.items() if example != chosen for path in paths]
 if chosen == "none":
     unused += SHARED
 for path in unused:
     Path(path).unlink(missing_ok="{{ cookiecutter.kind }}" == "provider" and path.startswith("web/"))
+if chosen == "none":
+    Path("backend/src/sdk").rmdir()
 
 print("""
 Created {{ cookiecutter.plugin_id }} ({{ cookiecutter.kind }}) in ./{{ cookiecutter.plugin_slug }}

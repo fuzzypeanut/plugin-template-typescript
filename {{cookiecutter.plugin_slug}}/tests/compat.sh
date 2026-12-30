@@ -23,12 +23,13 @@ case "$mode" in
     pinned)
         commit=$pinned
         # Everything taken from the platform names the suite manifest's commit (update-platform-sdk skill).
-        for file in contracts/README.md AGENTS.md; do
+        for file in contracts/README.md AGENTS.md backend/src/sdk/README.md; do
+            [[ -f "$file" ]] || continue
             others=$(grep -o 'fuzzypeanut/fuzzypeanut/blob/[0-9a-f]\{40\}\|commit `[0-9a-f]\{40\}`\|pins (`[0-9a-f]\{40\}`)' "$file" \
                 | grep -o '[0-9a-f]\{40\}' | grep -v "^$pinned\$" | sort -u || true)
             [[ -z "$others" ]] || { echo "FAIL $file names platform commit $others, compat/suite.json pins $pinned"; exit 1; }
         done
-        echo "PASS the platform pins in contracts/README.md and AGENTS.md match the suite manifest ($pinned)" ;;
+        echo "PASS the platform pins in contracts/README.md, AGENTS.md and the vendored SDK match the suite manifest ($pinned)" ;;
     latest)
         tag=$(git ls-remote --tags --refs "$repository" 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1)
         if [[ -n "$tag" ]]; then
@@ -51,6 +52,11 @@ if [[ "$mode" == pinned ]]; then
     cmp -s contracts/plugin-manifest.schema.json "$work/platform/contracts/plugin-manifest.schema.json" || {
         echo "FAIL contracts/plugin-manifest.schema.json differs from the platform's schema at $commit"; exit 1; }
     echo "PASS the vendored manifest schema is byte-identical to the platform's"
+    if [[ -f backend/src/sdk/services.ts ]]; then
+        cmp -s backend/src/sdk/services.ts "$work/platform/components/sdk-typescript/src/services.ts" || {
+            echo "FAIL backend/src/sdk/services.ts differs from the platform's SDK at $commit"; exit 1; }
+        echo "PASS the vendored SDK file is byte-identical to the platform's"
+    fi
 fi
 
 step "Manifest against the platform's schema"
@@ -64,6 +70,9 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$work/platform/compo
     sh -ec 'npm ci -q --ignore-scripts --no-audit --no-fund && npm run -s build'
 cp -r backend "$work/backend"
 rm -rf "$work/backend/node_modules"
+if [[ -f backend/src/sdk/services.ts ]]; then
+    cp "$work/platform/components/sdk-typescript/src/services.ts" "$work/backend/src/sdk/services.ts"
+fi
 cp compat/sdk/authorization.ts "$work/backend/src/sdk-authorization.ts"
 cp backend/examples/settings.ts "$work/backend/src/sdk-settings.ts"
 if [[ -f web/src/context.ts ]]; then

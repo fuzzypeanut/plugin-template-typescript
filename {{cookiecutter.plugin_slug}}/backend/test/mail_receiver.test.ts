@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { Fault } from "../src/fault";
 import { page, parse } from "../src/mail_receiver";
-import { type GrantStates, type ServiceCall, ServiceError, type Services, byGrant, stillAllowed } from "../src/services";
+import { type GrantStates, type ServiceCall, ServiceError } from "../src/sdk/services";
+import { byGrant, stillAllowed } from "../src/services";
 
 const DELIVERY = {
   deliveryId: crypto.randomUUID(), contentDigest: "a".repeat(64), messageId: "m1", routeId: crypto.randomUUID(),
@@ -77,19 +78,20 @@ test("a page has 1 to 100 destinations", () => {
 
 const OFFER = { interface: "fp.mail.receiver", major: 1, direction: "call" } as const;
 const CALL: ServiceCall = {
+  callId: crypto.randomUUID(), depth: 1,
   organizationId: "org-a", callerPluginId: "org.example.mail", interface: "fp.mail.receiver", major: 1, current: true,
-  grant: { grantId: crypto.randomUUID(), destinationId: "support", direction: "call" },
+  grant: { grantId: crypto.randomUUID(), revision: 1, destinationId: "support", direction: "call" },
 };
 
-function platform(verified: ServiceCall | ServiceError, states?: GrantStates | ServiceError): Services {
+function platform(verified: ServiceCall | ServiceError, states?: GrantStates | ServiceError) {
   const give = async <T>(value: T | ServiceError | undefined): Promise<T> => {
     if (value === undefined || value instanceof ServiceError) throw value ?? new Error("not expected");
     return value;
   };
-  return { verify: () => give(verified), grantStates: () => give(states), call: () => give<never>(undefined), retryPause: () => 0 };
+  return { verify: () => give(verified), grantStates: () => give(states) };
 }
 
-const asked = (services: Services, headers: Record<string, string>) =>
+const asked = (services: ReturnType<typeof platform>, headers: Record<string, string>) =>
   byGrant(services, new Headers(headers), "GET", "/destination", new Uint8Array(), OFFER);
 
 test("only a verified call under a grant for this interface is let in", async () => {
@@ -108,7 +110,7 @@ test("only a verified call under a grant for this interface is let in", async ()
 
 test("a verification that is no longer fresh is asked again before a lasting effect", async () => {
   const old = { ...CALL, current: false, grant: CALL.grant! };
-  const states = (allowed: boolean): GrantStates => ({ grants: [], allows: (id) => allowed && id === old.grant.grantId });
+  const states = (allowed: boolean): GrantStates => ({ applicationActive: true, current: true, grants: [], allows: (id) => allowed && id === old.grant.grantId });
   expect(await stillAllowed(platform(CALL), { ...old, current: true })).toBe(true);
   expect(await stillAllowed(platform(CALL, states(true)), old)).toBe(true);
   expect(await stillAllowed(platform(CALL, states(false)), old)).toBe(false);

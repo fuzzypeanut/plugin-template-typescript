@@ -58,7 +58,7 @@ cc plugin_name="Mail Records" example=provides-service >/dev/null
 cc plugin_name="Mail Records Provider" kind=provider example=provides-service >/dev/null
 cc plugin_name="Test Sender" example=uses-service >/dev/null
 python - <<PY
-import json, pathlib
+import hashlib, json, pathlib
 contract = "contracts/fp.mail.receiver-1.0.0.openapi.json"
 provided = {"provides-service": ("mail_receiver", "0002_mail_receiver.sql", "Records.svelte"),
             "uses-service": ("outbox", "0002_outbox.sql", "Outbox.svelte")}
@@ -81,6 +81,11 @@ for name, example in (("mail-records", "provides-service"), ("mail-records-provi
         [("fp.mail.receiver", "many", True)] if example == "uses-service" else [])
     assert (root / contract).exists() == (root / "tests/services.py").exists() == (example != "none"), name
     assert (root / "backend/src/services.ts").exists() == (example != "none"), name
+    sdk = root / "backend/src/sdk"
+    assert sdk.exists() == (root / "backend/test/services.test.ts").exists() == (example != "none"), name
+    if sdk.exists():
+        digest = hashlib.sha256((sdk / "services.ts").read_bytes()).hexdigest()
+        assert digest in (sdk / "README.md").read_text(), "the vendored SDK differs from its record"
     for other in provided:
         assert all(path.exists() == (other == example) for path in files(root, other)), (name, other)
     leftovers = [str(path) for path in root.rglob("*") if path.is_file() and "cookiecutter." in path.read_text(errors="ignore")]

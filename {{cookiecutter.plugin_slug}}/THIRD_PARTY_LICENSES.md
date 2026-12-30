@@ -7,6 +7,9 @@ runtime table tools/runtime-licenses.txt (checked against the pinned runtime bas
 
 | Ecosystem | Package | Version | License |
 | --- | --- | --- | --- |
+{%- if cookiecutter.example != "none" %}
+| npm (vendored) | @fuzzypeanut/sdk | 0.1.2 | Apache-2.0 |
+{%- endif %}
 | npm | @esbuild/aix-ppc64 | 0.28.1 | MIT |
 | npm | @esbuild/android-arm | 0.28.1 | MIT |
 | npm | @esbuild/android-arm64 | 0.28.1 | MIT |

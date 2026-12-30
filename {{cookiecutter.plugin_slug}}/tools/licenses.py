@@ -1,7 +1,8 @@
 """Third-party license inventory and policy check. Run through tools/licenses.sh.
 
 Covers everything a release ships:
-- packages: the shipped backend dependencies (JSON from tools/licenses.sh) and every web/package-lock.json package;
+- packages: the shipped backend dependencies (JSON from tools/licenses.sh), the vendored SDK file, if any, and every
+  web/package-lock.json package;
 - runtime: the reviewed rows in tools/runtime-licenses.txt (language runtime and base-image Debian packages).
   Debian rows must match the packages actually present in the pinned runtime base image, so a base-image
   update that adds, removes or upgrades a package fails until the table is reviewed again.
@@ -75,6 +76,8 @@ def main():
             name, license, *_ = line.split(maxsplit=2)
             exceptions[name] = license
     rows = [(item["ecosystem"], item["name"], item["version"], item["license"] or "") for item in shipped]
+    if (ROOT / "backend/src/sdk/services.ts").exists():  # the copy of the platform's SDK, see its README.md
+        rows.append(("npm (vendored)", "@fuzzypeanut/sdk", "0.1.2", "Apache-2.0"))
     rows += list(npm(lock))
     problems = []
     for kind, name, version, license in rows:

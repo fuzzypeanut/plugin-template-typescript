@@ -97,8 +97,8 @@ no automatic conversion.
 
 FuzzyPeanut is a development preview. Things to know before relying on this template:
 
-- **SDKs:** the platform SDKs are not on npm yet, and the TypeScript SDK targets browsers, so the backend
-  calls the Authorization HTTPS contract directly.
+- **SDKs:** the platform SDKs are not on npm yet, so the backend calls the Authorization HTTPS contract directly.
+  With an `example`, a project has an unchanged copy of the SDK's file for calls between applications.
 - **Installation:** a generated project releases into a signed source that operators add in the
   Administrative Shell ([PRD 0031](https://github.com/fuzzypeanut/fuzzypeanut/blob/main/prds/Done/0031-installation-from-sources.md)).
   Every pull request installs a dry-run release on the pinned platform through that path, on AMD64 and ARM64.

@@ -15,6 +15,7 @@ Everything taken from the platform repository moves together, pinned to one comm
 | Suite manifest | `compat/suite.json` (`platform.commit`, the same commit) |
 | Manifest schema | `contracts/plugin-manifest.schema.json`, recorded in `contracts/README.md` |
 | Interface contracts | `contracts/fp.*.openapi.json`, if the plugin provides or uses an interface (from `contracts/services/`). The Registry accepts only the published bytes. |
+| SDK file for calls between applications | `backend/src/sdk/services.ts`, if the plugin provides or uses an interface (from `components/sdk-typescript/src/services.ts`), recorded with its SHA-256 in `backend/src/sdk/README.md` |
 | DB provisioning copy | `tests/fixtures/provision-db.sh` (from `components/deploy/helm/fuzzypeanut/provision-db.sh`) |
 | Mount contract mirror | `web/src/context.ts` (from `components/sdk-typescript/src/index.ts`, `MountContext`) |
 | Contract links | `AGENTS.md` section 2 and the commit it names |
@@ -26,8 +27,8 @@ Everything taken from the platform repository moves together, pinned to one comm
 2. Compare the Authorization check request and response at `NEW` with `platformAuthority` and
    `AuthorizationCheck` in `backend/src/auth.ts`, and with `tests/fixtures/authorization.py`. Adapt all three.
 3. Replace the vendored files with the upstream bytes at `NEW` (download the raw files; do not edit them),
-   and update `contracts/README.md`, `tests/fixtures/provision-db.sh`'s header comment, and the commit in
-   `AGENTS.md`.
+   and update `contracts/README.md`, `backend/src/sdk/README.md` (commit and SHA-256),
+   `tests/fixtures/provision-db.sh`'s header comment, and the commit in `AGENTS.md`.
 4. Reconcile `web/src/context.ts` with upstream `MountContext` (an application; a provider has no `web/`).
 5. Adapt code to any contract change. Update `plugin.json` `sdks` ranges if the SDK version moved.
 6. Set `compat/suite.json` `platform.commit` to `NEW`.
@@ -41,5 +42,6 @@ Everything taken from the platform repository moves together, pinned to one comm
 
 When `@fuzzypeanut/sdk` is on npm: adopt its mount types in `web/` instead of `context.ts`, pinned exactly.
 If it gains a server-side Authorization client that runs on Bun, consider replacing `platformAuthority` with
-it (`bash tools/bun.sh add --exact @fuzzypeanut/sdk`). Remove the "not yet published" note in `AGENTS.md`
+it (`bash tools/bun.sh add --exact @fuzzypeanut/sdk`). Import `@fuzzypeanut/sdk/services` instead of `backend/src/sdk/`, and
+delete that directory with its lines in `tools/licenses.py` and `tests/compat.sh`. Remove the "not yet published" note in `AGENTS.md`
 section 16.

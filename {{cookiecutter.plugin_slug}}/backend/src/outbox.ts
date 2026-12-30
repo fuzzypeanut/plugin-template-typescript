@@ -16,7 +16,8 @@ import { type Authority, UUID, member } from "./auth";
 import { Fault, body } from "./fault";
 import { validate } from "./greeting";
 import { PLUGIN } from "./plugin";
-import { type Answer, type GrantState, ServiceError, type Services, strictObject } from "./services";
+import { type Answer, type GrantState, ServiceError, type Services, retryPause } from "./sdk/services";
+import { strictObject } from "./services";
 
 const INTERFACE = "fp.mail.receiver";
 const MAJOR = 1;
@@ -84,13 +85,13 @@ export interface Outcome {
 }
 
 /** What one attempt means: the new state, a code, and the pause before the next attempt. */
-export function concluded(services: Pick<Services, "retryPause">, message: Message, result: Answer | ServiceError): Outcome {
+export function concluded(message: Message, result: Answer | ServiceError): Outcome {
   if (result instanceof ServiceError) {
     // A decision is final, except that a requested grant can still be confirmed. After anything else, also after a lost
     // answer, this interface allows a repeat with the same deliveryId.
     return {
       state: result.kind === "refused" && result.code !== "NOT_CONFIRMED" ? "held" : "queued", code: result.code,
-      pause: services.retryPause(message.attempts, result), uncertain: result.kind === "unknown",
+      pause: retryPause(message.attempts, result), uncertain: result.kind === "unknown",
     };
   }
   let value: unknown;
@@ -101,7 +102,7 @@ export function concluded(services: Pick<Services, "retryPause">, message: Messa
   }
   const [state, code] = outcome(message.id, result.status, value);
   return {
-    state, code, pause: Math.max(services.retryPause(message.attempts), askedPause(result.retryAfter, value)),
+    state, code, pause: Math.max(retryPause(message.attempts), askedPause(result.retryAfter, value)),
     uncertain: code === "UNEXPECTED_ANSWER",
   };
 }
@@ -127,7 +128,7 @@ async function step(db: SQL, services: Services): Promise<boolean> {
     if (!(error instanceof ServiceError)) throw error;
     answer = error;
   }
-  const result = concluded(services, message, answer);
+  const result = concluded(message, answer);
   // Nothing is given up without a person: after its time, a message is held.
   await db`
     UPDATE outbox SET
@@ -155,7 +156,7 @@ export async function work(db: SQL, services: Services): Promise<never> {
  * the ID came from a page, and an ID alone says nothing about what the grant is for.
  */
 export async function grantState(services: Pick<Services, "grantStates">, grant: string, provider: string, destination: string)
-  : Promise<{ state: GrantState; reason: string | null }> {
+  : Promise<{ state: GrantState["state"]; reason: string | null }> {
   const [found] = (await services.grantStates([grant])).grants;
   const target = found?.target;
   // Every grant has the direction "call". Compare its directions too if your plugin needs "return".
@@ -192,7 +193,7 @@ export async function overview(db: SQL, authority: Authority, services: Services
   let connection = null;
   if (chosen) {
     const { provider, destination } = chosen;
-    let now: { state: GrantState | null; reason: string | null };
+    let now: { state: GrantState["state"] | null; reason: string | null };
     try {
       now = await grantState(services, chosen.grant_id, provider, destination);
     } catch (error) {

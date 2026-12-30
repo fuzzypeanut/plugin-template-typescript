@@ -22,6 +22,7 @@
   ],
   "_copy_without_render": [
     "backend/bun.lock",
+    "backend/src/sdk/*",
     "web/package-lock.json",
     "web/src/*.svelte",
     ".github/workflows/*",

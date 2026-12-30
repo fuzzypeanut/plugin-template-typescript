@@ -5,59 +5,16 @@
 
 import { Fault } from "./fault";
 import type { Config } from "./main";
+import { type ServiceCall, ServiceError, Services } from "./sdk/services";
 
-// UNFINISHED: the TypeScript SDK for calls between applications does not exist yet. Until it does, these types name what
-// this plugin needs from it, with the meaning of the Python and Rust SDKs, and `platformServices` refuses to start.
-
-/** The verified call of another application. Without a grant it acts for a member. */
-export interface ServiceCall {
-  organizationId: string;
-  callerPluginId: string;
-  interface: string;
-  major: number;
-  grant?: { grantId: string; destinationId: string; direction: "call" | "return" };
-  /** Whether the verification is still fresh. */
-  readonly current: boolean;
-}
-
-export type GrantState = "requested" | "valid" | "paused" | "withdrawn" | "unknown";
-
-export interface GrantTarget {
-  consumer: string;
-  provider: string;
-  interface: string;
-  major: number;
-  destinationId: string;
-}
-
-export interface GrantStates {
-  grants: { grantId: string; state: GrantState; reason?: string; target?: GrantTarget }[];
-  allows(grantId: string): boolean;
-}
-
-export interface Answer {
-  status: number;
-  body: Uint8Array;
-  retryAfter?: string;
-}
-
-/** Why a call has no answer. `unknown`: the provider may have done it. */
-export class ServiceError extends Error {
-  constructor(readonly kind: "retry" | "unavailable" | "refused" | "unknown", readonly code: string) {
-    super(code);
+/** The SDK's client for this workload. Its connections trust only `ca` and go straight to the platform. */
+export function platformServices(settings: Config, ca: string, sign: (message: Uint8Array) => Uint8Array): Services {
+  // Bun follows these variables by default, also for the requests in auth.ts.
+  for (const name of Object.keys(process.env)) {
+    if (/^(all|https?)_proxy$/i.test(name)) delete process.env[name];
   }
-}
-
-export interface Services {
-  verify(token: string, method: string, operation: string, body: Uint8Array, authorization: string | null): Promise<ServiceCall>;
-  call(grantId: string, request: { method: string; operation: string; body: Uint8Array; contentType: string }): Promise<Answer>;
-  grantStates(grantIds: string[]): Promise<GrantStates>;
-  /** Seconds to wait before attempt `attempts` + 1. */
-  retryPause(attempts: number, error?: ServiceError): number;
-}
-
-export function platformServices(_settings: Config, _ca: string, _sign: (message: Uint8Array) => Uint8Array): Services {
-  throw new Error("calls between applications need the TypeScript SDK, which does not support them yet");
+  return Services.fromApplication(settings, sign,
+    (url, init) => fetch(url, { ...init, tls: { ca, rejectUnauthorized: true } }));
 }
 
 /** Parse a JSON object with exactly these fields. */
@@ -81,7 +38,7 @@ export type GrantCall = ServiceCall & { grant: NonNullable<ServiceCall["grant"]>
  * The verified call of another application under a grant. No member is involved and none may be assumed.
  * `operation` is the path below the offered route with its query, `body` the exact bytes that arrived.
  */
-export async function byGrant(services: Services, headers: Headers, method: string, operation: string, body: Uint8Array,
+export async function byGrant(services: Pick<Services, "verify">, headers: Headers, method: string, operation: string, body: Uint8Array,
   offer: { interface: string; major: number; direction: "call" | "return" }): Promise<GrantCall> {
   const token = headers.get("x-fp-service-call");
   // Repeated headers arrive joined by ", ".
@@ -107,7 +64,7 @@ export async function byGrant(services: Services, headers: Headers, method: stri
  * disabling, for example a payment or a deletion, ask `services.grantStates` directly before the commit, even when the
  * verification is fresh. A short gap up to the commit remains.
  */
-export async function stillAllowed(services: Services, call: GrantCall): Promise<boolean> {
+export async function stillAllowed(services: Pick<Services, "grantStates">, call: GrantCall): Promise<boolean> {
   if (call.current) return true;
   try {
     return (await services.grantStates([call.grant.grantId])).allows(call.grant.grantId);

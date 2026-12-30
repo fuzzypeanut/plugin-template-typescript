@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 import { type Message, askedPause, concluded, delivery, grantState, outcome } from "../src/outbox";
 import { PLUGIN } from "../src/plugin";
-import { type Answer, type GrantStates, ServiceError } from "../src/services";
+import { type Answer, type GrantStates, ServiceError } from "../src/sdk/services";
 
 const MESSAGE: Message = {
   organization: "org-a", id: crypto.randomUUID(), grant_id: crypto.randomUUID(), body: "Hello",
   created_at: new Date("2026-01-02T00:00:00Z"), attempts: 1,
 };
-const services = { retryPause: () => 1 };
 const answer = (status: number, body: unknown): Answer => ({ status, body: Buffer.from(JSON.stringify(body)) });
 
 test("every attempt sends the same delivery", () => {
@@ -33,7 +32,7 @@ test("every answer has a state", () => {
     [new ServiceError("refused", "NOT_CONFIRMED"), "queued", "NOT_CONFIRMED"],
     [new ServiceError("refused", "GRANT_WITHDRAWN"), "held", "GRANT_WITHDRAWN"],
   ] as const) {
-    const found = concluded(services, MESSAGE, result);
+    const found = concluded(MESSAGE, result);
     expect([found.state, found.code]).toEqual([state, code]);
     expect(found.uncertain).toBe(code === "OUTCOME_UNKNOWN" || code === "UNEXPECTED_ANSWER");
   }
@@ -45,7 +44,7 @@ test("the provider can ask for a longer pause", () => {
   expect(askedPause(undefined, {})).toBe(0);
   expect(askedPause("x", { retryAfterSeconds: "60" })).toBe(0);
   expect(askedPause("999999999", {})).toBe(86400);
-  expect(concluded(services, MESSAGE, answer(503, { code: "RECEIVER_BUSY", retryAfterSeconds: 600 })).pause).toBe(600);
+  expect(concluded(MESSAGE, answer(503, { code: "RECEIVER_BUSY", retryAfterSeconds: 600 })).pause).toBe(600);
 });
 
 test("a code from outside is bounded", () => {
@@ -55,9 +54,11 @@ test("a code from outside is bounded", () => {
 });
 
 test("a grant for anything else counts as unknown", async () => {
-  const target = { consumer: PLUGIN, provider: "org.example.desk", interface: "fp.mail.receiver", major: 1, destinationId: "support" };
+  const target = { consumer: PLUGIN, provider: "org.example.desk", interface: "fp.mail.receiver", major: 1, destinationId: "support",
+    revision: 1, directions: ["call" as const] };
   const state = (changes: object) => {
-    const states: GrantStates = { grants: [{ grantId: "g", state: "valid", target: { ...target, ...changes } }], allows: () => true };
+    const states: GrantStates = { applicationActive: true, current: true, allows: () => true,
+      grants: [{ grantId: "g", state: "valid", target: { ...target, ...changes } }] };
     return grantState({ grantStates: async () => states }, "g", "org.example.desk", "support");
   };
   expect((await state({})).state).toBe("valid");

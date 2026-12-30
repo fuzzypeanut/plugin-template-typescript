@@ -110,8 +110,8 @@ Breaking one of these is a defect even if every test passes.
 - Uninstalling keeps data by default. Do not delete data on startup, on version change or in migrations.
 
 **Boundaries**
-- Do not modify vendored contracts (`contracts/`) or the copied platform script
-  (`tests/fixtures/provision-db.sh`). Update them only through skill `update-platform-sdk`.
+- Do not modify vendored contracts (`contracts/`), the copied platform script
+  (`tests/fixtures/provision-db.sh`) or a vendored SDK file (`backend/src/sdk/`). Update them only through skill `update-platform-sdk`.
 - No React. The first-party frontend stack is Svelte 5 + TypeScript + Vite.
 - All builds and tests run in pinned containers. Do not install toolchains on the host or add steps that
   need them. The host needs Docker, bash and git, nothing else.
@@ -261,6 +261,9 @@ The Registry refuses a package that breaks any of these. `tests/run.sh` checks t
 {%- elif cookiecutter.example == "uses-service" %}
 | `backend/src/outbox.ts`, `services.ts` | Example of a used service with its worker, and the verification of calls |
 {%- endif %}
+{%- if cookiecutter.example != "none" %}
+| `backend/src/sdk/` | Vendored SDK file for calls between plugins. Do not edit. |
+{%- endif %}
 | `backend/src/plugin.ts` | Plugin ID, route ID, permission and prefix constants (must match `plugin.json`) |
 | `backend/src/fault.ts` | Stable error codes and the handler wrapper that maps failures to them |
 | `backend/src/readiness.ts`, `migrate.ts` | Readiness proof; migration runner |
@@ -381,8 +384,11 @@ features nobody asked for. Simplicity never overrides security, correctness or d
 
 ## 16. Platform status you must know
 
-- **SDKs are not on npm yet**, and the TypeScript SDK targets browsers. The backend therefore calls the
-  Authorization HTTPS contract directly (`platformAuthority` in `backend/src/auth.ts`). The frontend mirrors the mount contract in `web/src/context.ts`. Switch to
+- **SDKs are not on npm yet**. The backend therefore calls the
+  Authorization HTTPS contract directly (`platformAuthority` in `backend/src/auth.ts`)
+{%- if cookiecutter.example != "none" %}, and calls between plugins use a
+  vendored copy of the SDK's file (`backend/src/sdk/`)
+{%- endif %}. The frontend mirrors the mount contract in `web/src/context.ts`. Switch to
   published packages when they exist (skill `update-platform-sdk`).
 - **Third-party plugins install from sources** (PRD 0031). An operator adds this plugin's signed source by
   its URL and index key fingerprint, then installs the plugin in the Administrative Shell (README,
