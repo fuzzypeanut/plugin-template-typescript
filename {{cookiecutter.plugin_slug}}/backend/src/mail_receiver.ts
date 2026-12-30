@@ -110,16 +110,17 @@ export function parse(data: Uint8Array): Delivery {
   } catch {
     throw new Refusal("MESSAGE_REJECTED");
   }
-  const value = object(json);
-  const headers = object(value.headers);
-  const text = object(value.text ?? {});
-  const html = object(value.html ?? {});
+  // A default stands for a missing field only. The contract does not allow null.
+  const { text: givenText = {}, html: givenHtml = {}, ...value } = object(json);
+  const { from: senders = [], subject = "" } = object(value.headers);
+  const { value: content = "", bytes: textBytes = 0, truncated } = object(givenText);
+  const { bytes: htmlBytes = 0 } = object(givenHtml);
   if (typeof value.test !== "boolean") throw new Refusal("MESSAGE_REJECTED");
   // Every header can be missing, also From.
-  const [from] = list(headers.from ?? []);
+  const [from] = list(senders);
   const sizes = list(value.attachments).map((item) => count(object(item).size));
-  const kept = clean(text.value ?? "");
-  const [textBytes, htmlBytes] = [count(text.bytes ?? 0), count(html.bytes ?? 0)];
+  const kept = clean(content);
+  const stated = count(textBytes) + count(htmlBytes);
   return {
     id: matching(value.deliveryId, UUID).toLowerCase(),
     contentDigest: matching(value.contentDigest, DIGEST),
@@ -130,10 +131,10 @@ export function parse(data: Uint8Array): Delivery {
     // Only a hint: one that cannot be used is left out and is no reason to refuse the message.
     correlation: typeof value.correlation === "string" && CORRELATION.test(value.correlation) ? value.correlation : null,
     sender: from === undefined ? "" : clean(object(from).address),
-    subject: clean(headers.subject ?? ""),
+    subject: clean(subject),
     text: kept,
-    incomplete: text.truncated === true || (kept === "" && textBytes + htmlBytes > 0),
-    size: sizes.reduce((sum, size) => sum + size, textBytes + htmlBytes),
+    incomplete: truncated === true || (kept === "" && stated > 0),
+    size: sizes.reduce((sum, size) => sum + size, stated),
     attachments: sizes.length,
   };
 }

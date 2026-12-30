@@ -25,6 +25,7 @@ const IDLE_MS = 2000;
 // Longer than one call can take, so that a second worker never repeats a call that still runs.
 const CLAIM_SECONDS = 60;
 const MAX_PAUSE = 86400;
+const CODE = /^[A-Z][A-Z_]{0,63}$/; // As in the contract. PostgreSQL could not store every text.
 
 export interface Message {
   organization: string;
@@ -56,7 +57,7 @@ function field(value: unknown, name: string): unknown {
 /** The new state and code for an answer of the provider. */
 export function outcome(message: string, status: number, value: unknown): [State, string | null] {
   const given = field(value, "code");
-  const code = typeof given === "string" && /^[\x00-\x7f]{0,64}$/.test(given) ? given : "UNEXPECTED_ANSWER";
+  const code = typeof given === "string" && CODE.test(given) ? given : "UNEXPECTED_ANSWER";
   const disposition = field(value, "disposition");
   if (status === 200 && field(value, "deliveryId") === message
       && (disposition === "accepted" || disposition === "already-accepted")) {
@@ -252,7 +253,8 @@ export async function submit(db: SQL, authority: Authority, request: Request, me
   const who = await member(authority, request.headers);
   const id = identifier(message);
   const given = strictObject(await body(request), "text").text;
-  if (typeof given !== "string") throw new Fault("INVALID_REQUEST");
+  // Half of a surrogate pair would be stored as another character.
+  if (typeof given !== "string" || !given.isWellFormed()) throw new Fault("INVALID_REQUEST");
   const text = validate(given);
   // The message keeps the grant of this moment. A later choice never redirects a waiting message.
   await db`

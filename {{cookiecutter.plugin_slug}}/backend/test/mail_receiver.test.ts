@@ -30,7 +30,8 @@ test("refuses what the contract does not allow", () => {
   for (const changes of [
     { deliveryId: "x" }, { contentDigest: "A".repeat(64) }, { contentDigest: 1 }, { messageId: "a b" }, { test: "false" },
     { receivedAt: "2026-01-02T03:04:05" }, { receivedAt: "2026-02-30T03:04:05Z" }, { receivedAt: 1 }, { attachments: null },
-    { headers: [] }, { text: { value: 1 } }, { text: { bytes: -1 } },
+    { headers: [] }, { text: { value: 1 } }, { text: { bytes: -1 } }, { text: null },
+    { headers: { subject: null } },
   ]) {
     expect(() => read(changes)).toThrow("MESSAGE_REJECTED");
   }

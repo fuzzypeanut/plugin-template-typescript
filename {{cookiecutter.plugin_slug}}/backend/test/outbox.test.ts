@@ -49,7 +49,7 @@ test("the provider can ask for a longer pause", () => {
 });
 
 test("a code from outside is bounded", () => {
-  for (const value of [{ code: "x".repeat(65) }, []]) {
+  for (const value of [{ code: "X".repeat(65) }, { code: "A" + String.fromCharCode(0) }, { code: "" }, []]) {
     expect(outcome(MESSAGE.id, 503, value)).toEqual(["queued", "UNEXPECTED_ANSWER"]);
   }
 });
