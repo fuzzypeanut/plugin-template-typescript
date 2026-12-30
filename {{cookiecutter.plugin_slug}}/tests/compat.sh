@@ -52,6 +52,12 @@ if [[ "$mode" == pinned ]]; then
     cmp -s contracts/plugin-manifest.schema.json "$work/platform/contracts/plugin-manifest.schema.json" || {
         echo "FAIL contracts/plugin-manifest.schema.json differs from the platform's schema at $commit"; exit 1; }
     echo "PASS the vendored manifest schema is byte-identical to the platform's"
+    for copy in fp.mail.receiver-1.0.0.openapi.json conformance/mail_receiver.py; do
+        [[ -f "contracts/$copy" ]] || continue
+        cmp -s "contracts/$copy" "$work/platform/contracts/services/$copy" || {
+            echo "FAIL contracts/$copy differs from the platform's file at $commit"; exit 1; }
+        echo "PASS contracts/$copy is byte-identical to the platform's"
+    done
     if [[ -f backend/src/sdk/services.ts ]]; then
         cmp -s backend/src/sdk/services.ts "$work/platform/components/sdk-typescript/src/services.ts" || {
             echo "FAIL backend/src/sdk/services.ts differs from the platform's SDK at $commit"; exit 1; }

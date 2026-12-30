@@ -21,7 +21,8 @@ if "{{ cookiecutter.kind }}" == "provider":
 # Files of the examples for services between plugins. `example=none` keeps none of them.
 EXAMPLES = {
     "provides-service": ["backend/src/mail_receiver.ts", "backend/migrations/0002_mail_receiver.sql",
-                         "backend/test/mail_receiver.test.ts", "web/src/Records.svelte"],
+                         "backend/test/mail_receiver.test.ts", "web/src/Records.svelte",
+                         "contracts/conformance/mail_receiver.py", "tests/receiver_conformance.py"],
     "uses-service": ["backend/src/outbox.ts", "backend/migrations/0002_outbox.sql",
                      "backend/test/outbox.test.ts", "web/src/Outbox.svelte"],
 }
@@ -34,6 +35,8 @@ if chosen == "none":
     unused += SHARED
 for path in unused:
     Path(path).unlink(missing_ok="{{ cookiecutter.kind }}" == "provider" and path.startswith("web/"))
+if chosen != "provides-service":
+    Path("contracts/conformance").rmdir()
 if chosen == "none":
     Path("backend/src/sdk").rmdir()
 
