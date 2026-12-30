@@ -126,7 +126,7 @@ async function serve(): Promise<void> {
 
   const server = Bun.serve({
     port: 8080,
-    maxRequestBodySize: {% if cookiecutter.example == "provides-service" %}mailReceiver.MAX_DELIVERY, // Every other handler reads less (`body`).{% else %}MAX_BODY,{% endif %}
+    maxRequestBodySize: {% if cookiecutter.example == "provides-service" %}2 * mailReceiver.MAX_DELIVERY, // Above this Bun cuts the connection; below it `body` answers 413.{% else %}MAX_BODY,{% endif %}
     tls: {
       cert: readFileSync(join(BUNDLE, "tls.crt"), "utf8"),
       key: readFileSync(join(BUNDLE, "tls.key"), "utf8"),
