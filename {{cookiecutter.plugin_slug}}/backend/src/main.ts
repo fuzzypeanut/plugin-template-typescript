@@ -43,30 +43,21 @@ export interface Config {
   databaseUrl: string;
   authorizationOrigin: string;
   workloadIdentity: string;
-{%- if cookiecutter.example != "none" %}
-  /** Where this workload calls other applications. Absent when the platform does not offer it. */
+  /** Where this workload calls other applications. Only there when the plugin takes part in such calls. */
   services?: { origin: string };
-{%- endif %}
 }
 
 export function config(text: string): Config {
   const value: unknown = JSON.parse(text);
   const keys = ["authorizationOrigin", "databaseUrl", "workloadIdentity"];
-{%- if cookiecutter.example == "none" %}
-  if (typeof value !== "object" || value === null || Object.keys(value).sort().join() !== keys.join()
-      || !Object.values(value).every((field) => typeof field === "string")) {
-    throw new Error("invalid application.json");
-  }
-{%- else %}
-  // The controller adds `services` for a plugin that provides or uses an interface. Without it, the plugin runs and
-  // calls between applications are unavailable.
+  // The controller adds `services` when the plugin takes part in calls between applications, which
+  // a use with `providers` in plugin.json is enough for. Without it, the plugin runs and those calls are unavailable.
   const { services = { origin: "" }, ...fields } = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
   if (Object.keys(fields).sort().join() !== keys.join() || !Object.values(fields).every((field) => typeof field === "string")
       || typeof services !== "object" || services === null || Object.keys(services).join() !== "origin"
       || !("origin" in services) || typeof services.origin !== "string") {
     throw new Error("invalid application.json");
   }
-{%- endif %}
   const parsed = value as Config;
   if (!parsed.workloadIdentity.startsWith("fp.workload.")) throw new Error("invalid workload identity");
   return parsed;
