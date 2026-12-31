@@ -23,6 +23,16 @@ test("rejects snake_case, missing, extra or non-string members", () => {
   expect(() => config("[]")).toThrow("invalid application.json");
 });
 
+test("accepts the audit writer of the service and nothing else in it", () => {
+  const audit = { origin: "https://audit:8443", issuer: written.workloadIdentity, key: "key" };
+  const known = { ...written, organization: "org-a", audit };
+  expect(config(JSON.stringify(known))).toEqual(known);
+  for (const wrong of [{ audit: { ...audit, extra: "x" } }, { audit: { ...audit, key: 1 } }, { audit: { key: "key" } },
+    { audit: null }, { audit: true }, { organization: 1 }, { organization: null }]) {
+    expect(() => config(JSON.stringify({ ...known, ...wrong }))).toThrow("invalid application.json");
+  }
+});
+
 test("rejects an identity that is not a workload identity", () => {
   expect(() => config(JSON.stringify({ ...written, workloadIdentity: "fp.user.0123" }))).toThrow("invalid workload identity");
 });

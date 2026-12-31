@@ -31,13 +31,21 @@ export interface Config {
   databaseUrl: string;
   authorizationOrigin: string;
   workloadIdentity: string;
+  /** For a service with `"audit": true` in plugin.json: the organization, and the key that writes to its audit log. */
+  organization?: string;
+  audit?: { origin: string; issuer: string; key: string };
 }
 
 export function config(text: string): Config {
   const value: unknown = JSON.parse(text);
-  const keys = ["authorizationOrigin", "databaseUrl", "workloadIdentity"];
-  if (typeof value !== "object" || value === null || Object.keys(value).sort().join() !== keys.join()
-      || !Object.values(value).every((field) => typeof field === "string")) {
+  const texts = (part: unknown, names: string[]) => typeof part === "object" && part !== null
+    && Object.keys(part).sort().join() === names.join() && Object.values(part).every((field) => typeof field === "string");
+  // The controller adds `organization` and `audit` for a service with `"audit": true` in plugin.json: the key writes to
+  // the organization's audit log.
+  const { organization = "", audit = { issuer: "", key: "", origin: "" }, ...fields } =
+    (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  if (!texts(fields, ["authorizationOrigin", "databaseUrl", "workloadIdentity"]) || typeof organization !== "string"
+      || !texts(audit, ["issuer", "key", "origin"])) {
     throw new Error("invalid application.json");
   }
   const parsed = value as Config;
