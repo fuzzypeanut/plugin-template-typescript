@@ -45,17 +45,23 @@ export interface Config {
   workloadIdentity: string;
   /** Where this workload calls other applications. Only there when the plugin takes part in such calls. */
   services?: { origin: string };
+  /** For a service with `"audit": true` in plugin.json: the organization, and the key that writes to its audit log. */
+  organization?: string;
+  audit?: { origin: string; issuer: string; key: string };
 }
 
 export function config(text: string): Config {
   const value: unknown = JSON.parse(text);
-  const keys = ["authorizationOrigin", "databaseUrl", "workloadIdentity"];
-  // The controller adds `services` when the plugin takes part in calls between applications, which
-  // a use with `providers` in plugin.json is enough for. Without it, the plugin runs and those calls are unavailable.
-  const { services = { origin: "" }, ...fields } = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
-  if (Object.keys(fields).sort().join() !== keys.join() || !Object.values(fields).every((field) => typeof field === "string")
-      || typeof services !== "object" || services === null || Object.keys(services).join() !== "origin"
-      || !("origin" in services) || typeof services.origin !== "string") {
+  const texts = (part: unknown, names: string[]) => typeof part === "object" && part !== null
+    && Object.keys(part).sort().join() === names.join() && Object.values(part).every((field) => typeof field === "string");
+  // The controller adds `organization` and `audit` for a service with `"audit": true` in plugin.json: the key writes to
+  // the organization's audit log.
+  // It adds `services` when the plugin takes part in calls between applications, which a use with `providers` in
+  // plugin.json is enough for. Without it, the plugin runs and those calls are unavailable.
+  const { organization = "", audit = { issuer: "", key: "", origin: "" }, services = { origin: "" }, ...fields } =
+    (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  if (!texts(fields, ["authorizationOrigin", "databaseUrl", "workloadIdentity"]) || typeof organization !== "string"
+      || !texts(audit, ["issuer", "key", "origin"]) || !texts(services, ["origin"])) {
     throw new Error("invalid application.json");
   }
   const parsed = value as Config;
